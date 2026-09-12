@@ -7,10 +7,14 @@ import { validateOrigin } from '@/lib/csrf'
 export const dynamic = 'force-dynamic'
 
 const createListingSchema = z.object({
-  url: z.string().url('Must be a valid URL'),
+  url: z
+    .string()
+    .trim()
+    .transform((val) => (val && !/^https?:\/\//i.test(val) ? `https://${val}` : val))
+    .pipe(z.string().url('Must be a valid website URL')),
   name: z.string().trim().min(1, 'Product name is required').max(100),
   description: z.string().max(500).optional().default(''),
-  logoUrl: z.string().url().nullable().optional(),
+  logoUrl: z.string().nullable().optional(),
 })
 
 export async function GET() {

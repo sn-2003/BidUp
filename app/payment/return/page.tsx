@@ -91,11 +91,6 @@ function PaymentReturnContent() {
               <Link href="/" className="primary-action" style={{ padding: '10px 20px', textDecoration: 'none' }}>
                 View on Rankings Board <ArrowRight size={14} />
               </Link>
-              {data.listingId && (
-                <Link href={`/listing/${data.listingId}`} className="back-link">
-                  View listing details
-                </Link>
-              )}
             </div>
           </div>
         ) : status === 'FAILED' ? (

@@ -277,6 +277,11 @@ export default function Page() {
       return setNotice('The minimum starting bid is ₹99.')
     }
 
+    let cleanUrl = url.trim()
+    if (cleanUrl && !/^https?:\/\//i.test(cleanUrl)) {
+      cleanUrl = `https://${cleanUrl}`
+    }
+
     setIsSubmitting(true)
     setNotice('Creating your order...')
 
@@ -285,7 +290,7 @@ export default function Page() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          url: url.trim(),
+          url: cleanUrl,
           name: name.trim(),
           description: description.trim(),
           logoUrl,

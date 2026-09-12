@@ -8,10 +8,15 @@ export const dynamic = 'force-dynamic'
 
 const orderSchema = z.object({
   listingId: z.string().optional(),
-  url: z.string().url().optional(),
+  url: z
+    .string()
+    .trim()
+    .transform((val) => (val && !/^https?:\/\//i.test(val) ? `https://${val}` : val))
+    .pipe(z.string().url('Must be a valid website URL'))
+    .optional(),
   name: z.string().optional(),
   description: z.string().optional(),
-  logoUrl: z.string().url().nullable().optional(),
+  logoUrl: z.string().nullable().optional(),
   amount: z.number().int().min(99, 'Minimum bid is ₹99').max(10_000_000, 'Maximum bid is ₹1,00,00,000'),
   bidderEmail: z.string().email('A valid email address is required'),
 })

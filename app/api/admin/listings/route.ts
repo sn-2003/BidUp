@@ -6,10 +6,14 @@ import { isAdminAuthenticated } from '@/lib/admin-auth'
 export const dynamic = 'force-dynamic'
 
 const createListingSchema = z.object({
-  url: z.string().url('Must be a valid website URL'),
+  url: z
+    .string()
+    .trim()
+    .transform((val) => (val && !/^https?:\/\//i.test(val) ? `https://${val}` : val))
+    .pipe(z.string().url('Must be a valid website URL')),
   name: z.string().trim().min(1, 'Name is required').max(100),
   description: z.string().max(500).optional().default(''),
-  logoUrl: z.string().url().nullable().optional(),
+  logoUrl: z.string().nullable().optional(),
   isFree: z.boolean().default(true),
   bidAmount: z.number().int().nonnegative().max(10_000_000, 'Maximum bid is ₹1,00,00,000').optional().default(0),
   bidderEmail: z.string().email().optional().or(z.literal('')),
