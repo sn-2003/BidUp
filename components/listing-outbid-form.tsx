@@ -1,7 +1,7 @@
 'use client'
 
 import { FormEvent, useState } from 'react'
-import { ArrowRight, Mail, Loader2 } from 'lucide-react'
+import { ArrowRight, Loader2 } from 'lucide-react'
 
 declare global {
   interface Window {
@@ -23,15 +23,11 @@ export function ListingOutbidForm({
 }) {
   const minBid = Math.max(99, currentHighestBid + 1)
   const [amount, setAmount] = useState(minBid)
-  const [email, setEmail] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [notice, setNotice] = useState('')
 
   async function handleOutbid(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (!email.trim() || !email.includes('@')) {
-      return setNotice('Please enter a valid email address.')
-    }
     if (amount < minBid) {
       return setNotice(`Bid must be at least ₹${minBid.toLocaleString('en-IN')}.`)
     }
@@ -46,7 +42,6 @@ export function ListingOutbidForm({
         body: JSON.stringify({
           listingId,
           amount,
-          bidderEmail: email.trim(),
         }),
       })
 
@@ -113,24 +108,6 @@ export function ListingOutbidForm({
             </>
           )}
         </button>
-      </div>
-
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <label
-          className="field"
-          style={{ flex: 1, minHeight: 32, padding: '0 10px', fontSize: 11 }}
-        >
-          <Mail size={12} color="var(--muted)" />
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="Your email (for checkout verification)"
-            aria-label="Your email"
-            required
-            style={{ fontSize: 11 }}
-          />
-        </label>
       </div>
 
       {notice && (

@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from 'react'
 import Link from 'next/link'
 import Script from 'next/script'
-import { ArrowRight, Globe2, Mail, Minus, Plus, RefreshCw, ExternalLink, Loader2, X, Image as ImageIcon } from 'lucide-react'
+import { ArrowRight, Globe2, Minus, Plus, RefreshCw, ExternalLink, Loader2, X, Image as ImageIcon } from 'lucide-react'
 
 declare global {
   interface Window {
@@ -198,7 +198,6 @@ export default function Page() {
   const [url, setUrl] = useState('')
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
-  const [email, setEmail] = useState('')
   const [logoUrl, setLogoUrl] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
   const [isFetchingMetadata, setIsFetchingMetadata] = useState(false)
@@ -270,9 +269,6 @@ export default function Page() {
     if (!url.trim() || !name.trim()) {
       return setNotice('Please enter your website URL and product name.')
     }
-    if (!email.trim() || !email.includes('@')) {
-      return setNotice('Please enter a valid email for payment receipt and bid verification.')
-    }
     if (bid < 99) {
       return setNotice('The minimum starting bid is ₹99.')
     }
@@ -295,7 +291,6 @@ export default function Page() {
           description: description.trim(),
           logoUrl,
           amount: bid,
-          bidderEmail: email.trim(),
         }),
       })
 
@@ -492,18 +487,6 @@ export default function Page() {
                     />
                   </label>
                 </div>
-
-                <label className="field">
-                  <Mail size={14} color="var(--muted)" />
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Your email (for payment receipt & claiming)"
-                    aria-label="Your email"
-                    required
-                  />
-                </label>
 
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
                   <div

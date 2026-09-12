@@ -15,7 +15,7 @@ export async function GET() {
       take: 100,
       include: {
         listing: {
-          select: { id: true, name: true, domain: true, highestBid: true },
+          select: { id: true, name: true, domain: true, highestBid: true, logoUrl: true },
         },
       },
     })

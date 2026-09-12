@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic'
 const bidSchema = z.object({
   listingId: z.string().min(1, 'Listing ID is required'),
   amount: z.number().int().min(99, 'Minimum bid is ₹99').max(10_000_000, 'Maximum bid is ₹1,00,00,000'),
-  bidderEmail: z.string().email('Valid email address is required'),
+  bidderEmail: z.string().email('Valid email address is required').optional().or(z.literal('')).default(''),
 })
 
 export async function GET() {
@@ -89,12 +89,14 @@ export async function POST(request: Request) {
       )
     }
 
+    const effectiveEmail = data.bidderEmail?.trim() || `founder@${listing.domain || 'bidup.lol'}`
+
     // Create a pending bid in database
     const bid = await prisma.bid.create({
       data: {
         listingId: listing.id,
         amount: data.amount,
-        bidderEmail: data.bidderEmail,
+        bidderEmail: effectiveEmail,
         paymentStatus: 'PENDING',
       },
     })

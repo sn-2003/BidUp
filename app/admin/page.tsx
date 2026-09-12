@@ -23,6 +23,10 @@ import {
   Loader2,
   Tag,
   ArrowUpRight,
+  TrendingUp,
+  Clock,
+  Copy,
+  Check,
 } from 'lucide-react'
 
 type AdminListing = {
@@ -56,6 +60,7 @@ type AdminBid = {
     name: string
     domain: string
     highestBid: number
+    logoUrl?: string | null
   }
 }
 
@@ -70,6 +75,22 @@ function timeAgo(dateString: string) {
     return `${Math.floor(diff / 86400)}d ago`
   } catch {
     return 'recently'
+  }
+}
+
+function formatDateTime(dateString: string) {
+  try {
+    const d = new Date(dateString)
+    return d.toLocaleString('en-IN', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    })
+  } catch {
+    return dateString
   }
 }
 
@@ -126,6 +147,17 @@ export default function AdminDashboardPage() {
 
   // Filter
   const [searchQuery, setSearchQuery] = useState('')
+  const [bidStatusFilter, setBidStatusFilter] = useState<'ALL' | 'PAID' | 'PENDING' | 'REFUNDED_FAILED'>('PAID')
+  const [bidSearchQuery, setBidSearchQuery] = useState('')
+  const [copiedText, setCopiedText] = useState<string | null>(null)
+
+  function copyToClipboard(text: string) {
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(text)
+      setCopiedText(text)
+      setTimeout(() => setCopiedText(null), 2000)
+    }
+  }
 
   // Form states for adding a startup
   const [newUrl, setNewUrl] = useState('')
@@ -382,9 +414,33 @@ export default function AdminDashboardPage() {
   // Computed metrics
   const totalClicks = useMemo(() => listings.reduce((acc, curr) => acc + (curr.clicks || 0), 0), [listings])
   const freeListingsCount = useMemo(() => listings.filter((l) => l.isFree).length, [listings])
-  const paidRevenue = useMemo(
-    () => bids.filter((b) => b.paymentStatus === 'PAID').reduce((acc, curr) => acc + curr.amount, 0),
+
+  // Bid & Revenue metrics
+  const paidBids = useMemo(() => bids.filter((b) => b.paymentStatus === 'PAID'), [bids])
+  const pendingBids = useMemo(() => bids.filter((b) => b.paymentStatus === 'PENDING'), [bids])
+  const refundedOrFailedBids = useMemo(
+    () => bids.filter((b) => b.paymentStatus === 'REFUNDED' || b.paymentStatus === 'FAILED'),
     [bids]
+  )
+
+  const paidRevenue = useMemo(
+    () => paidBids.reduce((acc, curr) => acc + curr.amount, 0),
+    [paidBids]
+  )
+
+  const avgPaidBid = useMemo(
+    () => (paidBids.length > 0 ? Math.round(paidRevenue / paidBids.length) : 0),
+    [paidBids, paidRevenue]
+  )
+
+  const maxPaidBid = useMemo(
+    () => (paidBids.length > 0 ? Math.max(...paidBids.map((b) => b.amount)) : 0),
+    [paidBids]
+  )
+
+  const pendingRevenue = useMemo(
+    () => pendingBids.reduce((acc, curr) => acc + curr.amount, 0),
+    [pendingBids]
   )
 
   const filteredListings = useMemo(() => {
@@ -394,6 +450,36 @@ export default function AdminDashboardPage() {
       (l) => l.name.toLowerCase().includes(q) || l.domain.toLowerCase().includes(q) || l.websiteUrl.toLowerCase().includes(q)
     )
   }, [listings, searchQuery])
+
+  const filteredBids = useMemo(() => {
+    let list = bids
+
+    if (bidStatusFilter === 'PAID') {
+      list = list.filter((b) => b.paymentStatus === 'PAID')
+    } else if (bidStatusFilter === 'PENDING') {
+      list = list.filter((b) => b.paymentStatus === 'PENDING')
+    } else if (bidStatusFilter === 'REFUNDED_FAILED') {
+      list = list.filter((b) => b.paymentStatus === 'REFUNDED' || b.paymentStatus === 'FAILED')
+    }
+
+    if (!bidSearchQuery) return list
+
+    const q = bidSearchQuery.toLowerCase().trim()
+    return list.filter((b) => {
+      const startupName = b.listing?.name?.toLowerCase() || ''
+      const startupDomain = b.listing?.domain?.toLowerCase() || ''
+      const email = b.bidderEmail?.toLowerCase() || ''
+      const orderId = b.cashfreeOrderId?.toLowerCase() || ''
+      const amountStr = String(b.amount)
+      return (
+        startupName.includes(q) ||
+        startupDomain.includes(q) ||
+        email.includes(q) ||
+        orderId.includes(q) ||
+        amountStr.includes(q)
+      )
+    })
+  }, [bids, bidStatusFilter, bidSearchQuery])
 
   if (checkingAuth) {
     return (
@@ -463,13 +549,33 @@ export default function AdminDashboardPage() {
           <div className="admin-stat-val">{totalClicks}</div>
         </div>
 
-        <div className="admin-stat-card">
-          <div className="admin-stat-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <DollarSign size={13} style={{ color: 'var(--accent)' }} />
-            <span>Settled Revenue</span>
+        <div
+          className="admin-stat-card"
+          onClick={() => {
+            setActiveTab('bids')
+            setBidStatusFilter('PAID')
+          }}
+          style={{
+            cursor: 'pointer',
+            transition: 'all 0.15s ease',
+            border: activeTab === 'bids' && bidStatusFilter === 'PAID' ? '1px solid var(--accent)' : undefined,
+          }}
+          title="Click to view itemized settled revenue ledger"
+        >
+          <div className="admin-stat-label" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <DollarSign size={13} style={{ color: 'var(--accent)' }} />
+              <span>Settled Revenue</span>
+            </div>
+            <span style={{ fontSize: 10, color: 'var(--accent)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+              Inspect <ArrowUpRight size={10} />
+            </span>
           </div>
           <div className="admin-stat-val" style={{ color: 'var(--accent)' }}>
             {formatRupees(paidRevenue)}
+          </div>
+          <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
+            {paidBids.length} settled transaction{paidBids.length === 1 ? '' : 's'}
           </div>
         </div>
       </section>
@@ -488,7 +594,7 @@ export default function AdminDashboardPage() {
           className={`admin-tab-btn ${activeTab === 'bids' ? 'active' : ''}`}
           onClick={() => setActiveTab('bids')}
         >
-          Bids & Revenue Ledger ({bids.length})
+          Revenue & Bids Ledger ({bids.length})
         </button>
       </div>
 
@@ -1020,20 +1126,23 @@ export default function AdminDashboardPage() {
           </section>
         </>
       ) : (
-        /* Bids Ledger Section */
+        /* Detailed Bids & Revenue Ledger Section */
         <section>
+          {/* Section Header */}
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              marginBottom: 12,
+              marginBottom: 16,
+              flexWrap: 'wrap',
+              gap: 12,
             }}
           >
             <div>
-              <h2 style={{ margin: '0 0 4px', fontSize: 15, fontWeight: 700 }}>Auction Transactions & Bids</h2>
+              <h2 style={{ margin: '0 0 4px', fontSize: 16, fontWeight: 700 }}>Revenue & Bids Ledger</h2>
               <p style={{ margin: 0, fontSize: 12, color: 'var(--muted)' }}>
-                Audit history of all bids submitted via Cashfree checkout.
+                Detailed audit trail of all transactions: who paid, target startup, settled amount, exact timestamp, and gateway reference.
               </p>
             </div>
 
@@ -1042,22 +1151,212 @@ export default function AdminDashboardPage() {
               onClick={loadBids}
               disabled={loadingBids}
               className="admin-action-btn"
-              title="Reload bids"
+              title="Reload transactions"
             >
               <RefreshCw size={12} className={loadingBids ? 'animate-spin' : ''} />
-              <span>Refresh</span>
+              <span>Refresh Ledger</span>
             </button>
           </div>
 
+          {/* Revenue Financial Summary Cards */}
+          <div className="admin-stats-grid" style={{ marginBottom: 20 }}>
+            <div className="admin-stat-card" style={{ background: '#f6fbf5', borderColor: '#cbe3c3' }}>
+              <div className="admin-stat-label" style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#1b5917' }}>
+                <CheckCircle2 size={13} />
+                <span>Settled Revenue</span>
+              </div>
+              <div className="admin-stat-val" style={{ color: '#1b5917' }}>
+                {formatRupees(paidRevenue)}
+              </div>
+              <div style={{ fontSize: 11, color: '#2d6a4f', marginTop: 4 }}>
+                {paidBids.length} settled transaction{paidBids.length === 1 ? '' : 's'}
+              </div>
+            </div>
+
+            <div className="admin-stat-card">
+              <div className="admin-stat-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <TrendingUp size={13} style={{ color: 'var(--accent)' }} />
+                <span>Average Settled Bid</span>
+              </div>
+              <div className="admin-stat-val">
+                {formatRupees(avgPaidBid)}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
+                Across {paidBids.length} completed payment{paidBids.length === 1 ? '' : 's'}
+              </div>
+            </div>
+
+            <div className="admin-stat-card">
+              <div className="admin-stat-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Sparkles size={13} style={{ color: '#d97706' }} />
+                <span>Largest Single Bid</span>
+              </div>
+              <div className="admin-stat-val" style={{ color: '#92400e' }}>
+                {formatRupees(maxPaidBid)}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
+                Highest auction payment
+              </div>
+            </div>
+
+            <div className="admin-stat-card">
+              <div className="admin-stat-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Clock size={13} style={{ color: '#b45309' }} />
+                <span>Pending Checkouts</span>
+              </div>
+              <div className="admin-stat-val" style={{ color: '#b45309' }}>
+                {formatRupees(pendingRevenue)}
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>
+                {pendingBids.length} order{pendingBids.length === 1 ? '' : 's'} awaiting completion
+              </div>
+            </div>
+          </div>
+
+          {/* Filter Chips & Search Bar */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: 16,
+              flexWrap: 'wrap',
+              gap: 12,
+            }}
+          >
+            {/* Status Tabs */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={() => setBidStatusFilter('PAID')}
+                style={{
+                  border: bidStatusFilter === 'PAID' ? '1px solid #1b5917' : '1px solid var(--line)',
+                  background: bidStatusFilter === 'PAID' ? '#edf5ea' : 'var(--paper)',
+                  color: bidStatusFilter === 'PAID' ? '#1b5917' : 'var(--ink)',
+                  fontWeight: bidStatusFilter === 'PAID' ? 700 : 500,
+                  fontSize: 12,
+                  padding: '6px 12px',
+                  borderRadius: 6,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <CheckCircle2 size={12} style={{ color: '#1b5917' }} />
+                <span>Settled / Paid ({paidBids.length})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setBidStatusFilter('ALL')}
+                style={{
+                  border: bidStatusFilter === 'ALL' ? '1px solid var(--ink)' : '1px solid var(--line)',
+                  background: bidStatusFilter === 'ALL' ? '#f0ede4' : 'var(--paper)',
+                  color: 'var(--ink)',
+                  fontWeight: bidStatusFilter === 'ALL' ? 700 : 500,
+                  fontSize: 12,
+                  padding: '6px 12px',
+                  borderRadius: 6,
+                  cursor: 'pointer',
+                }}
+              >
+                All Bids ({bids.length})
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setBidStatusFilter('PENDING')}
+                style={{
+                  border: bidStatusFilter === 'PENDING' ? '1px solid #d97706' : '1px solid var(--line)',
+                  background: bidStatusFilter === 'PENDING' ? '#fef9ed' : 'var(--paper)',
+                  color: bidStatusFilter === 'PENDING' ? '#92400e' : 'var(--ink)',
+                  fontWeight: bidStatusFilter === 'PENDING' ? 700 : 500,
+                  fontSize: 12,
+                  padding: '6px 12px',
+                  borderRadius: 6,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <Clock size={12} style={{ color: '#d97706' }} />
+                <span>Pending ({pendingBids.length})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setBidStatusFilter('REFUNDED_FAILED')}
+                style={{
+                  border: bidStatusFilter === 'REFUNDED_FAILED' ? '1px solid #9ca3af' : '1px solid var(--line)',
+                  background: bidStatusFilter === 'REFUNDED_FAILED' ? '#f3f4f6' : 'var(--paper)',
+                  color: bidStatusFilter === 'REFUNDED_FAILED' ? '#374151' : 'var(--ink)',
+                  fontWeight: bidStatusFilter === 'REFUNDED_FAILED' ? 700 : 500,
+                  fontSize: 12,
+                  padding: '6px 12px',
+                  borderRadius: 6,
+                  cursor: 'pointer',
+                }}
+              >
+                Refunded / Failed ({refundedOrFailedBids.length})
+              </button>
+            </div>
+
+            {/* Search Input */}
+            <div style={{ position: 'relative' }}>
+              <Search
+                size={14}
+                style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--muted)' }}
+              />
+              <input
+                type="text"
+                placeholder="Search payer, startup, order ID..."
+                value={bidSearchQuery}
+                onChange={(e) => setBidSearchQuery(e.target.value)}
+                style={{
+                  padding: '6px 12px 6px 30px',
+                  fontSize: 12,
+                  borderRadius: 6,
+                  border: '1px solid var(--line)',
+                  background: 'var(--paper)',
+                  outline: 'none',
+                  width: 250,
+                }}
+              />
+              {bidSearchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setBidSearchQuery('')}
+                  style={{
+                    position: 'absolute',
+                    right: 8,
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    border: 'none',
+                    background: 'transparent',
+                    color: 'var(--muted)',
+                    cursor: 'pointer',
+                    fontSize: 12,
+                  }}
+                  title="Clear search"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Transactions Table */}
           <div className="admin-table-wrap">
             <table className="admin-table">
               <thead>
                 <tr>
-                  <th>Date</th>
-                  <th>Bidder</th>
+                  <th>When (Date & Time)</th>
+                  <th>Who Paid</th>
                   <th>Target Startup</th>
-                  <th>Amount</th>
-                  <th>Order ID</th>
+                  <th>Amount (What)</th>
+                  <th>Cashfree Order</th>
                   <th>Status</th>
                   <th style={{ textAlign: 'right' }}>Override</th>
                 </tr>
@@ -1065,51 +1364,213 @@ export default function AdminDashboardPage() {
               <tbody>
                 {loadingBids && bids.length === 0 ? (
                   <tr>
-                    <td colSpan={7} style={{ textAlign: 'center', padding: '32px 0', color: 'var(--muted)' }}>
-                      <Loader2 size={18} className="animate-spin" style={{ margin: '0 auto 6px' }} />
-                      Loading bids ledger...
+                    <td colSpan={7} style={{ textAlign: 'center', padding: '36px 0', color: 'var(--muted)' }}>
+                      <Loader2 size={20} className="animate-spin" style={{ margin: '0 auto 8px' }} />
+                      Loading revenue ledger...
                     </td>
                   </tr>
-                ) : bids.length === 0 ? (
+                ) : filteredBids.length === 0 ? (
                   <tr>
-                    <td colSpan={7} style={{ textAlign: 'center', padding: '32px 0', color: 'var(--muted)' }}>
-                      No bids recorded in the database yet.
+                    <td colSpan={7} style={{ textAlign: 'center', padding: '36px 0', color: 'var(--muted)' }}>
+                      <div style={{ marginBottom: 6, fontWeight: 600 }}>No transactions found</div>
+                      <div style={{ fontSize: 12 }}>
+                        {bids.length === 0
+                          ? 'No bids or transactions have been recorded in the database yet.'
+                          : 'No entries match your current filter or search query.'}
+                      </div>
+                      {(bidStatusFilter !== 'ALL' || bidSearchQuery) && bids.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBidStatusFilter('ALL')
+                            setBidSearchQuery('')
+                          }}
+                          className="admin-action-btn"
+                          style={{ marginTop: 12, display: 'inline-flex' }}
+                        >
+                          Reset Filters
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ) : (
-                  bids.map((bid) => (
+                  filteredBids.map((bid) => (
                     <tr key={bid.id}>
-                      <td style={{ color: 'var(--muted)', fontSize: 11.5 }}>{timeAgo(bid.createdAt)}</td>
-                      <td style={{ fontWeight: 600 }}>{bid.bidderEmail}</td>
+                      {/* When: exact localized date & time + relative time */}
                       <td>
-                        <Link
-                          href={`/listing/${bid.listing.id}`}
-                          target="_blank"
-                          style={{ color: 'inherit', textDecoration: 'none', fontWeight: 600 }}
+                        <div style={{ fontWeight: 600, color: 'var(--ink)', fontSize: 12 }}>
+                          {formatDateTime(bid.createdAt)}
+                        </div>
+                        <div style={{ marginTop: 2 }}>
+                          <span className="admin-pill admin-pill-muted" style={{ fontSize: 10, padding: '1px 6px' }}>
+                            {timeAgo(bid.createdAt)}
+                          </span>
+                        </div>
+                      </td>
+
+                      {/* Who Paid: founder email with 1-click copy */}
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span style={{ fontWeight: 600, color: 'var(--ink)', fontSize: 12 }}>
+                            {bid.bidderEmail || '—'}
+                          </span>
+                          {bid.bidderEmail && (
+                            <button
+                              type="button"
+                              onClick={() => copyToClipboard(bid.bidderEmail)}
+                              title="Copy email address"
+                              style={{
+                                border: 'none',
+                                background: 'transparent',
+                                cursor: 'pointer',
+                                padding: 2,
+                                color: copiedText === bid.bidderEmail ? '#1b5917' : 'var(--muted)',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                              }}
+                            >
+                              {copiedText === bid.bidderEmail ? <Check size={11} /> : <Copy size={11} />}
+                            </button>
+                          )}
+                        </div>
+                      </td>
+
+                      {/* Target Startup: Logo, Name, Domain Link */}
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          <div
+                            style={{
+                              width: 28,
+                              height: 28,
+                              borderRadius: 6,
+                              border: '1px solid var(--line)',
+                              background: '#faf8f5',
+                              display: 'grid',
+                              placeItems: 'center',
+                              overflow: 'hidden',
+                              flexShrink: 0,
+                              fontSize: 10,
+                              fontWeight: 700,
+                            }}
+                          >
+                            <AdminListingLogo
+                              logoUrl={bid.listing?.logoUrl}
+                              domain={bid.listing?.domain}
+                              name={bid.listing?.name || 'Startup'}
+                            />
+                          </div>
+                          <div>
+                            <Link
+                              href={`/listing/${bid.listing?.id}`}
+                              target="_blank"
+                              style={{
+                                color: 'var(--ink)',
+                                textDecoration: 'none',
+                                fontWeight: 700,
+                                fontSize: 12.5,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 3,
+                              }}
+                            >
+                              {bid.listing?.name}
+                              <ArrowUpRight size={10} style={{ opacity: 0.6 }} />
+                            </Link>
+                            <div style={{ fontSize: 11, color: 'var(--muted)' }}>
+                              {bid.listing?.domain}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Amount (What): settled ₹ amount */}
+                      <td>
+                        <div
+                          style={{
+                            fontWeight: 800,
+                            fontSize: 14,
+                            color: bid.paymentStatus === 'PAID' ? '#1b5917' : 'var(--ink)',
+                          }}
                         >
-                          {bid.listing.name} ({bid.listing.domain})
-                        </Link>
+                          {formatRupees(bid.amount)}
+                        </div>
+                        <div style={{ fontSize: 10.5, color: 'var(--muted)', marginTop: 1 }}>
+                          INR · Base Bid
+                        </div>
                       </td>
+
+                      {/* Cashfree Order ID & Reference */}
                       <td>
-                        <strong style={{ color: 'var(--accent)' }}>{formatRupees(bid.amount)}</strong>
+                        {bid.cashfreeOrderId ? (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                            <span
+                              style={{
+                                fontSize: 11,
+                                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+                                background: '#f4f3ef',
+                                padding: '2px 6px',
+                                borderRadius: 4,
+                                color: 'var(--ink)',
+                                border: '1px solid #e5e3dc',
+                              }}
+                            >
+                              {bid.cashfreeOrderId}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => copyToClipboard(bid.cashfreeOrderId!)}
+                              title="Copy Cashfree Order ID"
+                              style={{
+                                border: 'none',
+                                background: 'transparent',
+                                cursor: 'pointer',
+                                padding: 2,
+                                color: copiedText === bid.cashfreeOrderId ? '#1b5917' : 'var(--muted)',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                              }}
+                            >
+                              {copiedText === bid.cashfreeOrderId ? (
+                                <Check size={11} style={{ color: '#1b5917' }} />
+                              ) : (
+                                <Copy size={11} />
+                              )}
+                            </button>
+                          </div>
+                        ) : (
+                          <span style={{ color: 'var(--muted)', fontSize: 11 }}>—</span>
+                        )}
+                        <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 2 }}>
+                          Bid ID: {bid.id.slice(0, 8)}...
+                        </div>
                       </td>
-                      <td style={{ fontSize: 11, fontFamily: 'monospace', color: 'var(--muted)' }}>
-                        {bid.cashfreeOrderId || '—'}
-                      </td>
+
+                      {/* Payment Status Pill */}
                       <td>
                         {bid.paymentStatus === 'PAID' && (
-                          <span className="admin-pill admin-pill-success">PAID</span>
+                          <span className="admin-pill admin-pill-success">
+                            <CheckCircle2 size={11} />
+                            PAID
+                          </span>
                         )}
                         {bid.paymentStatus === 'PENDING' && (
-                          <span className="admin-pill admin-pill-warning">PENDING</span>
+                          <span className="admin-pill admin-pill-warning">
+                            <Clock size={11} />
+                            PENDING
+                          </span>
                         )}
                         {bid.paymentStatus === 'REFUNDED' && (
                           <span className="admin-pill admin-pill-muted">REFUNDED</span>
                         )}
                         {bid.paymentStatus === 'FAILED' && (
-                          <span className="admin-pill admin-pill-danger">FAILED</span>
+                          <span className="admin-pill admin-pill-danger">
+                            <AlertCircle size={11} />
+                            FAILED
+                          </span>
                         )}
                       </td>
+
+                      {/* Actions / Override */}
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6 }}>
                           {bid.paymentStatus !== 'PAID' && (
@@ -1117,8 +1578,8 @@ export default function AdminDashboardPage() {
                               type="button"
                               onClick={() => updateBidStatus(bid.id, 'PAID')}
                               className="admin-action-btn"
-                              style={{ color: '#1b5917' }}
-                              title="Mark as PAID and update leaderboard"
+                              style={{ color: '#1b5917', fontWeight: 600 }}
+                              title="Manually confirm payment and update leaderboard"
                             >
                               Mark Paid
                             </button>
@@ -1128,7 +1589,7 @@ export default function AdminDashboardPage() {
                               type="button"
                               onClick={() => updateBidStatus(bid.id, 'REFUNDED')}
                               className="admin-action-btn danger"
-                              title="Mark as REFUNDED"
+                              title="Mark this transaction as REFUNDED"
                             >
                               Refund
                             </button>

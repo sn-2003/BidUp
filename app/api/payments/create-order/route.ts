@@ -18,7 +18,7 @@ const orderSchema = z.object({
   description: z.string().optional(),
   logoUrl: z.string().nullable().optional(),
   amount: z.number().int().min(99, 'Minimum bid is ₹99').max(10_000_000, 'Maximum bid is ₹1,00,00,000'),
-  bidderEmail: z.string().email('A valid email address is required'),
+  bidderEmail: z.string().email().optional().or(z.literal('')).default(''),
 })
 
 export async function POST(request: Request) {
@@ -119,12 +119,18 @@ export async function POST(request: Request) {
       )
     }
 
+    // If bidder email is omitted, generate a founder handle for database & gateway records
+    const effectiveEmail =
+      data.bidderEmail && data.bidderEmail.trim()
+        ? data.bidderEmail.trim()
+        : `founder@${listing.domain || 'bidup.lol'}`
+
     // Create a pending bid in database
     const bid = await prisma.bid.create({
       data: {
         listingId: listing.id,
         amount: data.amount,
-        bidderEmail: data.bidderEmail,
+        bidderEmail: effectiveEmail,
         paymentStatus: 'PENDING',
       },
     })
@@ -179,8 +185,8 @@ export async function POST(request: Request) {
         order_amount: data.amount,
         order_currency: 'INR',
         customer_details: {
-          customer_id: data.bidderEmail.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 45),
-          customer_email: data.bidderEmail,
+          customer_id: effectiveEmail.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 45) || `cust_${Date.now()}`,
+          customer_email: effectiveEmail,
           customer_phone: '9999999999',
         },
         order_meta: {
