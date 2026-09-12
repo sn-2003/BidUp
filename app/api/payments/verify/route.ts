@@ -40,7 +40,7 @@ export async function GET(request: Request) {
 
     // Handle local development simulation (strictly disallowed in production)
     if (isLocalDev && (isMock || simulate)) {
-      const updatedListing = await prisma.$transaction(async (tx) => {
+      const updatedListing = await prisma.$transaction(async (tx: any) => {
         await tx.bid.update({
           where: { id: bid.id },
           data: { paymentStatus: 'PAID' },
@@ -81,7 +81,7 @@ export async function GET(request: Request) {
     if (cfRes.ok) {
       const cfData = await cfRes.json()
       if (cfData.order_status === 'PAID') {
-        const updatedListing = await prisma.$transaction(async (tx) => {
+        const updatedListing = await prisma.$transaction(async (tx: any) => {
           await tx.bid.update({
             where: { id: bid.id },
             data: { paymentStatus: 'PAID' },

@@ -38,7 +38,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: 'Invalid bid ID or status' }, { status: 400 })
     }
 
-    const updatedBid = await prisma.$transaction(async (tx) => {
+    const updatedBid = await prisma.$transaction(async (tx: any) => {
       const bid = await tx.bid.update({
         where: { id },
         data: { paymentStatus },

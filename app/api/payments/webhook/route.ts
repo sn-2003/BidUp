@@ -69,7 +69,7 @@ export async function POST(request: Request) {
     }
 
     // Process payment state transactionally
-    await prisma.$transaction(async (tx) => {
+    await prisma.$transaction(async (tx: any) => {
       // Find the bid
       const bid = await tx.bid.findFirst({
         where: {
