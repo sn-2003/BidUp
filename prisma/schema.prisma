@@ -1,0 +1,72 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Listing {
+  id          String   @id @default(cuid())
+  websiteUrl  String   @unique
+  domain      String
+  name        String
+  description String
+  logoUrl     String?
+  highestBid  Int      @default(99)
+  clicks      Int      @default(0)
+  published   Boolean  @default(false)
+  isFree      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  bids        Bid[]
+  clickEvents ListingClick[]
+
+  @@index([published, highestBid])
+}
+
+model Bid {
+  id             String   @id @default(cuid())
+  listingId      String
+  amount         Int
+  bidderEmail    String
+  paymentStatus  PaymentStatus @default(PENDING)
+  cashfreeOrderId String?  @unique
+  createdAt      DateTime @default(now())
+  listing        Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId, amount])
+  @@index([bidderEmail])
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+model WebhookEvent {
+  id          String   @id
+  eventType   String
+  receivedAt  DateTime @default(now())
+  processedAt DateTime?
+}
+
+model SiteVisit {
+  id        String   @id @default(cuid())
+  path      String
+  createdAt DateTime @default(now())
+
+  @@index([path, createdAt])
+}
+
+model ListingClick {
+  id        String   @id @default(cuid())
+  listingId String
+  createdAt DateTime @default(now())
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@index([listingId, createdAt])
+}
