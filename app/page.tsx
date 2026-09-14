@@ -309,11 +309,17 @@ export default function Page() {
         const cashfree = window.Cashfree({
           mode: data.environment === 'production' ? 'production' : 'sandbox',
         })
-        cashfree.checkout({
-          paymentSessionId: data.paymentSessionId,
-          redirectTarget: '_modal',
-        })
         setNotice('Checkout modal opened. Complete payment to publish your listing.')
+        cashfree
+          .checkout({
+            paymentSessionId: data.paymentSessionId,
+            redirectTarget: '_modal',
+          })
+          .then((result: any) => {
+            if (result?.error) {
+              setNotice(result.error.message || 'Payment was cancelled or failed. You can try again.')
+            }
+          })
       } else {
         window.location.href = `/payment/return?order_id=${data.orderId}`
       }

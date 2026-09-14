@@ -59,11 +59,17 @@ export function ListingOutbidForm({
         const cashfree = window.Cashfree({
           mode: data.environment === 'production' ? 'production' : 'sandbox',
         })
-        cashfree.checkout({
-          paymentSessionId: data.paymentSessionId,
-          redirectTarget: '_modal',
-        })
         setNotice('Checkout opened. Complete payment to secure your new rank.')
+        cashfree
+          .checkout({
+            paymentSessionId: data.paymentSessionId,
+            redirectTarget: '_modal',
+          })
+          .then((result: any) => {
+            if (result?.error) {
+              setNotice(result.error.message || 'Payment was cancelled or failed. You can try again.')
+            }
+          })
       } else {
         window.location.href = `/payment/return?order_id=${data.orderId}`
       }

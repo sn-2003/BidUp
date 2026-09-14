@@ -100,11 +100,27 @@ function PaymentReturnContent() {
             </div>
             <h1>Payment Incomplete</h1>
             <p className="detail-description">
-              The transaction could not be completed or was cancelled.
+              The transaction could not be completed or was cancelled. Your account was not charged.
             </p>
-            <div style={{ marginTop: 24 }}>
-              <Link href="/" className="primary-action" style={{ padding: '10px 20px', textDecoration: 'none' }}>
-                Return to Home
+            <div style={{ marginTop: 24, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <Link
+                href={data.listingId ? `/listing/${data.listingId}` : '/'}
+                className="primary-action"
+                style={{ padding: '10px 20px', textDecoration: 'none' }}
+              >
+                Try Again <ArrowRight size={14} />
+              </Link>
+              <Link
+                href="/"
+                style={{
+                  textAlign: 'center',
+                  fontSize: 12,
+                  color: 'var(--muted)',
+                  textDecoration: 'none',
+                  padding: '4px 0',
+                }}
+              >
+                Return to Rankings
               </Link>
             </div>
           </div>
