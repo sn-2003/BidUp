@@ -331,7 +331,7 @@ export default function Page() {
 
   return (
     <>
-      <Script src="https://sdk.cashfree.com/js/v3/cashfree.js" strategy="lazyOnload" />
+      <Script src="https://sdk.cashfree.com/js/v3/cashfree.js" strategy="afterInteractive" />
       <main className="reference-shell">
         <header className="reference-header">
           <Link href="/" className="brand">

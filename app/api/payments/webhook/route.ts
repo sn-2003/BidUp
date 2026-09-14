@@ -21,10 +21,10 @@ export async function POST(request: Request) {
     const rawBody = await request.text()
     const signature = request.headers.get('x-webhook-signature')
     const timestamp = request.headers.get('x-webhook-timestamp')
-    const secret = process.env.CASHFREE_WEBHOOK_SECRET
+    const secret = process.env.CASHFREE_WEBHOOK_SECRET || process.env.CASHFREE_SECRET_KEY
 
     if (!signature || !timestamp || !secret) {
-      console.warn('[webhook] Missing signature, timestamp, or CASHFREE_WEBHOOK_SECRET.')
+      console.warn('[webhook] Missing signature, timestamp, or CASHFREE_SECRET_KEY.')
       return NextResponse.json({ error: 'Missing webhook configuration.' }, { status: 401 })
     }
 

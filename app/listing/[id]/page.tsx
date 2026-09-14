@@ -35,7 +35,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
 
   return (
     <>
-      <Script src="https://sdk.cashfree.com/js/v3/cashfree.js" strategy="lazyOnload" />
+      <Script src="https://sdk.cashfree.com/js/v3/cashfree.js" strategy="afterInteractive" />
       <main className="reference-shell detail-page">
         <header className="reference-header">
           <Link href="/" className="brand">
