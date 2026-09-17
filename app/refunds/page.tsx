@@ -46,7 +46,7 @@ export default function RefundsPage() {
 
           <h3 style={{ fontSize: 13, color: 'var(--ink)', margin: '8px 0 2px' }}>4. Requesting Assistance</h3>
           <p>
-            For any billing inquiries, dispute resolution, or duplicate transaction issues, please email our support team at <strong>support@bidup.lol</strong> with your Order ID and transaction timestamp.
+            For any billing inquiries, dispute resolution, or duplicate transaction issues, please email our support team at <strong>nikhil24112003@gmail.com</strong> with your Order ID and transaction timestamp.
           </p>
         </div>
       </section>

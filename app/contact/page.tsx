@@ -37,7 +37,7 @@ export default function ContactPage() {
                 <strong style={{ color: 'var(--ink)', fontSize: 12, display: 'block' }}>Email Support</strong>
                 <span style={{ color: 'var(--muted)', fontSize: 10 }}>For billing, listing claims, and technical queries:</span>
                 <p style={{ margin: '4px 0 0', fontWeight: 700, color: 'var(--accent)' }}>
-                  support@bidup.lol
+                  nikhil24112003@gmail.com
                 </p>
               </div>
             </div>
@@ -55,7 +55,7 @@ export default function ContactPage() {
               <div>
                 <strong style={{ color: 'var(--ink)', fontSize: 12, display: 'block' }}>Listing Ownership Verification</strong>
                 <span style={{ color: 'var(--muted)', fontSize: 10 }}>
-                  To edit or delete a listing, email us from an address matching your website domain or the email used during checkout.
+                  To edit or delete a listing, email us and we will connect with you.
                 </span>
               </div>
             </div>
